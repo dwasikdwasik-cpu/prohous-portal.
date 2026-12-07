@@ -47,10 +47,35 @@ export default function ClientInvoicePreview({file, title, filename, invoice, in
   }
 
   return <DocumentPreview file={file} title={title} filename={filename} onClose={() => {if (!saving.current) onClose()}}>
-    {invoice && <form className="intake-review" onSubmit={submit} aria-busy={busy}>
+    {invoice && <form className="intake-review invoice-mobile-form" onSubmit={submit} aria-busy={busy}>
+      <style>{`
+        @media (max-width:900px) {
+          dialog.document-preview.with-editor[open]:has(.invoice-mobile-form) {
+            display:flex; flex-direction:column; height:94dvh; max-height:94dvh; overflow:hidden;
+          }
+          .document-preview:has(.invoice-mobile-form) .preview-toolbar { flex:none; padding:6px 10px; }
+          .document-preview:has(.invoice-mobile-form) .preview-toolbar h2 { font-size:16px; overflow-wrap:anywhere; }
+          .document-preview:has(.invoice-mobile-form) .preview-workspace {
+            display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,38%) minmax(0,1fr);
+            flex:1; min-height:0; align-items:stretch;
+          }
+          .document-preview:has(.invoice-mobile-form) .preview-document {
+            min-height:0; overflow:auto; display:flex; flex-direction:column;
+          }
+          .document-preview:has(.invoice-mobile-form) .preview-document iframe,
+          .document-preview:has(.invoice-mobile-form) .preview-content {
+            flex:1; min-height:0!important; height:100%!important; max-height:100%!important; width:100%;
+          }
+          .document-preview:has(.invoice-mobile-form) .preview-pagination { flex:none; padding:2px 6px; }
+          .document-preview:has(.invoice-mobile-form) .preview-editor {
+            min-height:0; max-height:none; overflow:auto; padding:10px 14px; overscroll-behavior:contain;
+          }
+          .invoice-mobile-form input,.invoice-mobile-form select { font-size:16px; }
+          .invoice-mobile-form h3,.invoice-mobile-form p { margin:0; }
+        }
+      `}</style>
       <h3>Dane faktury</h3>
       <p>{investmentName} · {published ? 'Opublikowana' : 'Szkic'}</p>
-      <label>Nazwa dokumentu<input name="title" defaultValue={invoice.title} required/></label>
       <label>Numer faktury<input name="invoice_number" defaultValue={invoice.invoice_number ?? ''} readOnly={booked}/></label>
       <label>Sprzedawca<input name="supplier" defaultValue={invoice.supplier ?? ''} readOnly={booked}/></label>
       <label>Data wystawienia<input name="invoice_date" type="date" defaultValue={invoice.invoice_date ?? ''} readOnly={booked}/></label>
@@ -61,6 +86,7 @@ export default function ClientInvoicePreview({file, title, filename, invoice, in
           {invoice.currency && !['PLN', 'OTHER', 'UNKNOWN'].includes(invoice.currency) && <option>{invoice.currency}</option>}
         </select></label>
       </div>
+      <label>Nazwa dokumentu<input name="title" defaultValue={invoice.title} required/></label>
       {booked && <small>Faktura zaksięgowana. Dane rozliczeniowe są zablokowane.</small>}
       {!booked && invoice.auto_book && <small>Dla tej faktury jest włączone automatyczne księgowanie.</small>}
       {!invoicesVisible && <p className="notice">Faktury są ukryte dla tego klienta w ustawieniach inwestycji.</p>}

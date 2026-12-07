@@ -86,7 +86,7 @@ def run():
     for name in feature_files:
         dest=root/name
         content=features[name]
-        require(not dest.exists() or dest.read_bytes()==content,'Istnieje inna wersja '+name)
+        require(not dest.exists() or dest.read_bytes()==content or (name=='app/ClientInvoicePreview.tsx' and hashlib.sha256(dest.read_bytes()).hexdigest()=='430383a05401f2ac2a5bdc776b3391b7409353f2dae9b6ff2fe582cc48e8e7fc'),'Istnieje inna wersja '+name)
         changes[dest]=content
     if old_image==image:
         require(all(p.exists() and p.read_bytes()==v for p,v in changes.items()),'Rozbieżność wydania')
