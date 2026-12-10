@@ -22,14 +22,39 @@ def check():
         for u in (manager,agent,other):
             c.execute('insert into sessions values(?,?,?,?)',('test-'+str(u['id']),u['id'],9999999999,'samplecsrf'))
         c.commit()
-    def request(user,method,path,query='',body=b'',content='application/x-www-form-urlencoded'):
+    def request(user,method,path,query='',body=b'',content='application/x-www-form-urlencoded',additional=None):
         result=[]
         env={'REQUEST_METHOD':method,'PATH_INFO':path,'QUERY_STRING':query,
              'CONTENT_LENGTH':str(len(body)),'CONTENT_TYPE':content,'wsgi.input':io.BytesIO(body),
              'HTTP_ORIGIN':a.URL,'HTTP_REFERER':a.URL+'/', 'HTTP_HOST':'polecenia.prohous.pl',
              'HTTP_COOKIE':('session=test-'+str(user['id'])) if user else ''}
+        env.update(additional or {})
         out=b''.join(a.app(env,lambda status,h:result.extend([status,dict(h)])))
         return result[0][:3],result[1],out
+    # Run a normal mail-to-CRM handoff for both an employee and the designated administrator.
+    import base64,hmac,json,secrets,time
+    import crm_sso
+    key=secrets.token_bytes(32)
+    Path(a.DB).with_name('.wf-sso-v1.key').write_bytes(key)
+    assert request(None,'GET','/workflow/from-mail')[0]=='200'
+    for email,primary,expected in [(agent['email'],False,agent),('mail-admin@example.test',True,manager)]:
+        status,headers,_=request(None,'GET','/workflow/sso/start')
+        assert status=='303'
+        state=headers['Location'].split('state=')[1]
+        browser_cookie=headers['Set-Cookie'].split(';')[0]
+        now=int(time.time())
+        payload=dict(v=1,iss=crm_sso.MAIL,aud=crm_sso.CRM,sub=email,primary=primary,state=state,
+                     id=secrets.token_hex(20),iat=now,exp=now+90,until=now+3600)
+        enc=lambda v:base64.urlsafe_b64encode(v).rstrip(b'=')
+        body=enc(json.dumps(payload).encode())
+        token=body+b'.'+enc(hmac.digest(key,body,'sha256'))
+        with a.db() as c:
+            ct=c.execute('select count(*) from sessions where uid=?',(expected['id'],)).fetchone()[0]
+        status,headers,_=request(None,'POST','/workflow/sso/finish',body=urlencode({'assertion':token}).encode(),
+                                 additional={'HTTP_ORIGIN':crm_sso.MAIL,'HTTP_COOKIE':browser_cookie})
+        assert status=='303' and headers['Location']=='/?view=assign'
+        with a.db() as c:
+            assert c.execute('select count(*) from sessions where uid=?',(expected['id'],)).fetchone()[0]==ct+1
     def send(user,p,status='303',offer=None):
         import secrets
         p={'csrf':'samplecsrf','nonce':secrets.token_hex(18),**p}

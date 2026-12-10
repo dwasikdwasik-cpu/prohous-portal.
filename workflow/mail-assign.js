@@ -1,6 +1,6 @@
 'use strict';
 (() => {
-  const home = 'https://polecenia.prohous.pl/?view=assign';
+  const home = 'https://polecenia.prohous.pl/workflow/from-mail';
   const compose = document.getElementById('compose');
   if (!compose) return;
   function launch(message) {
@@ -34,16 +34,11 @@
     const activeMail=typeof isMailView==='function' && isMailView(state.view);
     launch(activeMail && displayed && m && m.uid===state.selected ? m : null);
   }
-  compose.after(button(fromCurrent));
-  const reader=document.getElementById('reader');
-  if (!reader) return;
-  const update=()=>{
-    const bar=reader.querySelector('.reader-tools');
-    if (!bar || bar.querySelector('[data-assign-command]')) return;
-    const b=button(fromCurrent);
-    b.dataset.assignCommand='1';
-    b.title='Przypisz polecenie z tej wiadomości'; bar.prepend(b);
-  };
-  new MutationObserver(update).observe(reader,{childList:true,subtree:true});
-  update();
+  const group=document.createElement('div');
+  group.className='mail-compose-actions';
+  group.style.cssText='display:flex;align-items:center;gap:.45rem;flex-wrap:wrap';
+  const assign=button(fromCurrent);
+  assign.id='mail-assign-command';
+  compose.before(group);
+  group.append(compose,assign);
 })();

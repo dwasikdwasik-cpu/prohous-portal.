@@ -1,7 +1,8 @@
 'use strict';
 (() => {
   const page = new URL(location.href);
-  if (page.searchParams.get('view') !== 'assign') return;
+  const fromMail=page.pathname==='/workflow/from-mail';
+  if (!fromMail && page.searchParams.get('view') !== 'assign') return;
   const key = 'prohouse-task-from-mail';
   let data;
   // The fragment is private to this tab. The web server and its access logs never receive it.
@@ -17,6 +18,7 @@
     } catch {}
     history.replaceState(null, '', page.pathname + page.search);
   }
+  if (fromMail) { location.replace('/workflow/sso/start'); return; }
   const contact = document.querySelector('[data-contact]');
   if (!contact) return;
   if (!data) {

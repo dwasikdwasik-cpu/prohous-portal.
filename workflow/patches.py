@@ -31,10 +31,30 @@ def crm_files(root):
     docker=(root/'Dockerfile').read_text()
     if 'COPY mailflow.py crm-form.js ./' not in docker:
         docker=once(docker,'COPY app.py .','COPY app.py .\nCOPY mailflow.py crm-form.js ./')
-    return {'app.py':source,'Dockerfile':docker,'mailflow.py':(ROOT/'mailflow.py').read_text(),'crm-form.js':(ROOT/'crm-form.js').read_text()}
+    if 'COPY crm_sso.py ./' not in docker:
+        docker=once(docker,'COPY mailflow.py crm-form.js ./','COPY mailflow.py crm-form.js ./\nCOPY crm_sso.py ./')
+    files={name:(ROOT/name).read_text() for name in ('mailflow.py','crm_sso.py','crm-form.js')}
+    return {'app.py':source,'Dockerfile':docker,**files}
 
 def mail_files(root):
-    index=(Path(root)/'public/index.html').read_text()
-    if '/mail-assign.js' not in index:
-        index=once(index,'</head>','<script defer src="/mail-assign.js"></script></head>')
-    return {'public/index.html':index,'public/mail-assign.js':(ROOT/'mail-assign.js').read_text()}
+    root=Path(root)
+    index=(root/'public/index.html').read_text()
+    script='<script defer src="/mail-assign.js?v=workflow-sso-v2"></script>'
+    if '/mail-assign.js' in index:
+        index,n=re.subn(r'<script defer src="/mail-assign\.js(?:\?[^"]*)?"></script>',lambda _:script,index)
+        if n!=1: raise RuntimeError('Sprawdź odwołanie do przycisku w poczcie.')
+    else:index=once(index,'</head>',script+'</head>')
+    server=(root/'server.mjs').read_text()
+    if 'attachWorkflowSSO({app,session,adminEmail,data});' not in server:
+        server="import {attachWorkflowSSO} from './mail-sso.mjs';\n"+server
+        marker="app.use(express.static(path.join(base,'public')"
+        server=once(server,marker,'attachWorkflowSSO({app,session,adminEmail,data});\n'+marker)
+    cache="if(path.basename(file)==='index.html')res.setHeader('Cache-Control','no-cache');"
+    if cache not in server:
+        server=once(server,'setHeaders(res,file){','setHeaders(res,file){'+cache)
+    docker=(root/'Dockerfile').read_text()
+    if 'COPY --chown=node:node mail-sso.mjs ./' not in docker:
+        marker='COPY --chown=node:node public ./public'
+        docker=once(docker,marker,'COPY --chown=node:node mail-sso.mjs ./\n'+marker)
+    return {'public/index.html':index,'public/mail-assign.js':(ROOT/'mail-assign.js').read_text(),
+            'server.mjs':server,'mail-sso.mjs':(ROOT/'mail-sso.mjs').read_text(),'Dockerfile':docker}

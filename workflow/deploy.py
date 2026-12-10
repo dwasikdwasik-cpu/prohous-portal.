@@ -1,5 +1,6 @@
 """Install compatible extensions on the existing CRM and mail panel; run both smoke tests and rollback on failure."""
 import ast
+import sso_keys
 import fcntl
 import os
 import re
@@ -55,6 +56,8 @@ def deploy():
             raise RuntimeError('Obraz usługi nie jest zgodny z tagiem: '+svc)
         live_source='app.py' if root==CRM else 'public/index.html'
         data=subprocess.check_output(['docker','exec',cid,'cat','/app/'+live_source])
+        if root==MAIL and (MAIL/'server.mjs').read_bytes()!=subprocess.check_output(['docker','exec',cid,'cat','/app/server.mjs']):
+            raise RuntimeError('Źródło aplikacji pocztowej różni się od działającego obrazu.')
         if (root/live_source).read_bytes()!=data:
             if svc!='przypomnienia':
                 raise RuntimeError('Źródło i działający kontener różnią się: '+svc+' '+live_source)
@@ -82,7 +85,7 @@ def deploy():
                 dest=stage/name;dest.parent.mkdir(exist_ok=True,parents=True);dest.write_text(value);dest.chmod(0o644)
                 owner='--chown=node:node ' if root==MAIL else ''
                 instructions.append('COPY '+owner+name+' /app/'+name)
-            instructions+=['RUN node --check /app/public/mail-assign.js'] if root==MAIL else ['RUN python -m py_compile /app/app.py /app/mailflow.py']
+            instructions+=['RUN node --check /app/public/mail-assign.js && node --check /app/mail-sso.mjs && node --check /app/server.mjs'] if root==MAIL else ['RUN python -m py_compile /app/app.py /app/mailflow.py /app/crm_sso.py']
             (stage/'Dockerfile').write_text('\n'.join(instructions)+'\n')
             run('docker','build','--pull=false','-t',next_image,'.',root=stage)
         if root==CRM and svc=='panel':
@@ -91,6 +94,7 @@ def deploy():
             run('docker','cp',cid+':/tmp/wf-backup-'+stamp+'.db',str(backup/'crm-before.db'))
             run('docker','exec',cid,'rm','/tmp/wf-backup-'+stamp+'.db')
         images.append((root,svc,old,tag,next_image))
+    sso_keys.install(compose(CRM,'ps','-q','panel'),compose(MAIL,'ps','-q','panel'))
     changes={**{CRM/k:v.encode() for k,v in crm.items()},**{MAIL/k:v.encode() for k,v in mail.items()},SITE:nginx.encode()}
     try:
         for index,(target,data) in enumerate(changes.items()):

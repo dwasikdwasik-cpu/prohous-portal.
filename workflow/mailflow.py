@@ -1,4 +1,5 @@
 """Assignment, contact history, callbacks and offer files for the ProHouse CRM."""
+import crm_sso
 import hmac
 import mimetypes
 import re
@@ -56,6 +57,7 @@ def init():
         create table if not exists wf_event(id integer primary key,client integer not null,actor integer,stamp text not null,msg text not null);
         create table if not exists wf_offer(id integer primary key,client integer not null,actor integer not null,sent_on text not null,name text not null,size integer not null,content blob not null);
         create index if not exists wf_offer_client on wf_offer(client,id);
+        create table if not exists wf_sso_used(id text primary key,expires integer not null);
         create table if not exists wf_request(actor integer,nonce text,destination text not null,primary key(actor,nonce));
         insert or ignore into wf_task(id,creator,starts,source,created)
         select id,coalesce((select min(id) from users where admin=1),uid),'0001-01-01','','' from tasks;
@@ -357,6 +359,8 @@ def route(c,u,env,start,headers):
         return [body]
     if path=='/workflow/form.js' and method=='GET':
         return response('200 OK',Path(__file__).with_name('crm-form.js').read_bytes(),[('Content-Type','application/javascript; charset=utf-8')])
+    if path=='/workflow/from-mail' or path.startswith('/workflow/sso/'):
+        return crm_sso.handle(base,c,env,start,headers)
     if not u:return response('401 Unauthorized','Zaloguj się do panelu poleceń.'.encode(),[('Content-Type','text/plain; charset=utf-8')])
     offer=re.fullmatch(r'/workflow/offer/(\d+)',path)
     if offer and method=='GET':
