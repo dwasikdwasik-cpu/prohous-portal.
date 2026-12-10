@@ -1,0 +1,8 @@
+dialog.ph-file-share { box-sizing: border-box; width: min(94vw, 36rem); max-height: 85dvh; padding: 1.25rem; overflow: auto; }
+.ph-file-share form, .ph-share-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.ph-file-share h2 { font-size: 1.25rem; margin: 0; }
+.ph-share-row { padding: .65rem 0; border-bottom: 1px solid #d6dcda; }
+.ph-share-row label { display: flex; flex: 1; align-items: center; gap: .6rem; overflow-wrap: anywhere; min-width: 0; }
+.ph-share-row input { width: auto; flex: none; }
+.ph-share-row a, .ph-share-action { padding: .6rem .75rem; }
+.ph-send[hidden] { display: none; }
