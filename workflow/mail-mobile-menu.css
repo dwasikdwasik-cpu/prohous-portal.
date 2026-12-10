@@ -39,3 +39,50 @@
   #app.mail-phone #mobile-mail-menu .portal-links {display:flex;flex-flow:column;align-items:stretch;border:0;margin:0;padding:2px 6px}
   #app.mail-phone #mobile-mail-menu .install-app {margin:2px 0;width:fit-content}
 }
+@media screen and (max-width:820px) {
+  #app.mail-phone > .sidebar {display:block;padding-block:0;min-height:0}
+  #app.mail-phone .mobile-mail-header {
+    display:grid;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;
+    gap:10px;min-height:51px;direction:ltr
+  }
+  #app.mail-phone .mobile-mail-header .company-brand {
+    display:flex;align-items:center;justify-content:center;min-width:0;margin:0;padding:0;line-height:1
+  }
+  #app.mail-phone .mobile-mail-header .company-logo {width:48px;height:34px;padding:0;margin:0;object-fit:contain}
+  #app.mail-phone .mobile-mail-header .company-brand small {display:none}
+  #app.mail-phone .mobile-mail-header #page-title {
+    min-width:0;margin:0;color:#26382c;font:700 16px/1.2 system-ui,sans-serif;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;letter-spacing:-.02em
+  }
+  #app.mail-phone #mobile-mail-menu {gap:8px;max-height:calc(100dvh - 65px);padding:10px}
+  #app.mail-phone #mobile-mail-menu .mail-compose-actions button {
+    min-height:44px;padding:6px;line-height:1.2;font-size:12px
+  }
+  #app.mail-phone #mobile-mail-menu .header-right {padding-block:3px}
+  #app.mail-phone #mobile-mail-menu nav {gap:4px;padding-block:0;border-top:0}
+  #app.mail-phone #mobile-mail-menu nav > :is(hr,.nav-label) {display:none}
+  #app.mail-phone #mobile-mail-menu .mobile-mail-grid {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;
+    align-items:start;min-width:0
+  }
+  #app.mail-phone #mobile-mail-menu .mobile-mail-grid button {
+    min-height:41px;margin:0;padding:6px 9px;justify-content:flex-start;
+    color:#293a30;background:#f6f7f3;border:1px solid #e7eae3;
+    text-align:left;font:600 13px/1.25 system-ui,sans-serif
+  }
+  #app.mail-phone #mobile-mail-menu .mobile-mail-grid button.active {
+    color:#3e3218;background:#fbf1d8;box-shadow:none;border-color:#e7d49e
+  }
+  #app.mail-phone #mobile-mail-menu .mobile-mail-grid .nav-icon {display:none}
+  #app.mail-phone #mobile-mail-menu .mobile-mail-grid button span {font:inherit}
+  #app.mail-phone #mobile-mail-menu .mobile-mail-section {border:1px solid #e5e9e1;border-radius:8px}
+  #app.mail-phone #mobile-mail-menu .mobile-mail-section summary {
+    display:list-item;padding:9px 10px;font:650 13px/1.2 system-ui,sans-serif;cursor:pointer
+  }
+  #app.mail-phone #mobile-mail-menu .mobile-mail-section[open] .mobile-mail-grid {padding:0 6px 6px}
+  #app.mail-phone #mobile-mail-menu .mobile-mail-section:not([open]) .mobile-mail-grid {display:none}
+  #app.mail-phone #mobile-mail-menu .mobile-mail-section .portal-links {display:grid;grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+  #app.mail-phone #mobile-mail-menu .mobile-mail-section .portal-links a {min-height:40px;padding:6px;text-align:left;white-space:normal}
+  #app.mail-phone #mobile-mail-menu .mobile-menu-inbox {grid-row:2}
+  #app.mail-phone #mobile-mail-menu .mobile-menu-navigation .side-bottom {margin-top:5px}
+}
