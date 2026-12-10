@@ -14,14 +14,19 @@ def mask(line):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('field',nargs='?',choices=['invoice_number','gross_amount','invoice_date','supplier','compare'],default='compare')
+    parser.add_argument('field',nargs='?',choices=['invoice_number','gross_amount','invoice_date','supplier','compare','missing'],default='compare')
     options=parser.parse_args()
     query="""select json_build_object('scan',purchase_scan,'original',json_build_object(
-      'invoice_number',invoice_number,'gross_amount',gross_amount,'invoice_date',invoice_date,'supplier',supplier),'status',accounting_status)
+      'invoice_number',invoice_number,'gross_amount',gross_amount,'invoice_date',invoice_date,'supplier',supplier),'status',accounting_status,'title',title)
       from public.documents where category in ('faktury','platnosci') and deleted_at is null and purchase_scan is not null order by id"""
     raw=subprocess.check_output(['docker','exec','supabase-db','psql','-X','-qAt','-U','postgres','-d','postgres','-c',query],text=True)
     records=[json.loads(line) for line in raw.splitlines() if line]
     keys=['invoice_number','gross_amount','invoice_date','supplier']
+    if options.field=='missing':
+        for row in records:
+            scan=row['scan'];missing=[k for k in keys if scan['values'].get(k) is None]
+            if missing:print(row['title'][:45],scan['details']['kind'],','.join(missing),sep=' | ')
+        return
     if options.field=='compare':
         print('typ | pola brakujace | liczba')
         patterns=collections.Counter()
