@@ -6,6 +6,7 @@ import re
 import runpy
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from urllib.request import urlopen
@@ -101,4 +102,17 @@ def run():
             else:path.unlink(missing_ok=True)
         if switch:subprocess.run([*cmd,'up','-d','--no-deps','--no-build','--wait','--wait-timeout','150',service],check=True)
         raise
-if __name__=='__main__':run()
+def status():
+    print(sql("""select coalesce(purchase_scan->'details'->>'kind','oczekuje'),
+      count(*) as dokumenty,
+      count(*) filter(where purchase_scan is not null and
+        nullif(purchase_scan->'values'->>'invoice_number','') is not null
+        and nullif(purchase_scan->'values'->>'invoice_date','') is not null
+        and nullif(purchase_scan->'values'->>'gross_amount','') is not null
+        and nullif(purchase_scan->'values'->>'supplier','') is not null) as cztery_pola
+      from public.documents where category in ('faktury','platnosci') and deleted_at is null
+      group by 1 order by 1"""))
+if __name__=='__main__':
+    if sys.argv[1:]==['--status']:status()
+    elif not sys.argv[1:]:run()
+    else:raise SystemExit('Użycie: purchase-release.py [--status]')

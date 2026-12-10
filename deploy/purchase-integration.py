@@ -26,6 +26,16 @@ import {matchesPurchase} from '../lib/purchase-text.mjs';""")
         code=swap(code,'<h3>Dane faktury</h3>','<h3>Dane faktury</h3>\n      <PurchaseScanDetails scan={invoice.purchase_scan} stored={invoice}/>')
     elif name=='app/api/drive/sync/route.ts':
         code=swap(code,"f.mimeType.startsWith('image/')?'zdjecia':/faktur|invoice|_ksef_/i.test(f.name)?'faktury':'inne'","/faktur|invoice|_ksef_|paragon|receipt|pro[ _-]?forma/i.test(f.name)?'faktury':f.mimeType.startsWith('image/')?'zdjecia':'inne'")
+        code=swap(code,"import {NextRequest} from 'next/server';","import {NextRequest} from 'next/server';\nimport {POST as scanDocument} from '../../document/[id]/scan/route';")
+        code=swap(code,"let page:string|undefined,scanned=0,added=0;","let page:string|undefined,scanned=0,added=0;\n const newPurchases:string[]=[];")
+        code=swap(code,"ignoreDuplicates:true}).select('id');if(error)throw error;added+=saved?.length||0;", """ignoreDuplicates:true}).select('id,category');if(error)throw error;added+=saved?.length||0;
+    for(const row of saved||[]){if(row.category==='faktury')newPurchases.push(row.id);}""")
+        code=swap(code,"return Response.json({scanned,added,message:", """let read=0;for(const id of newPurchases){
+   const response=await scanDocument(req,{params:Promise.resolve({id})});
+   if(response.ok)read++;
+ }
+ return Response.json({scanned,added,message:""")
+        code=swap(code,"Sprawdzono także podfoldery.","Sprawdzono także podfoldery. Odczytano dokumenty zakupowe: ${read}/${newPurchases.length}.")
     return code
 
 if __name__=='__main__':
