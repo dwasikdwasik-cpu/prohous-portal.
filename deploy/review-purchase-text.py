@@ -32,8 +32,11 @@ def main():
       const scan={...original,values:{...result.values,auto_book:false},details:result.details,warnings,version:2};
       console.log(JSON.stringify({id:row.id,signature:row.signature,category:row.category,scan,before:count(prior),after:count(scan.values)}));
     }"""
-    proc=subprocess.run(['docker','run','--rm','-i','--network','none','--read-only','--cap-drop','ALL',
-      '-v',str(base/'lib')+':/ocr:ro','--entrypoint','node',image,'--input-type=module','-e',runner],input=raw+'\n',text=True,capture_output=True,check=True)
+    proc=subprocess.run(['docker','run','--rm','-i','--network','none','--read-only','--cap-drop','ALL','--user','0:0','--security-opt','no-new-privileges',
+      '-v',str(base/'lib')+':/ocr:ro','--entrypoint','node',image,'--input-type=module','-e',runner],input=raw+'\n',text=True,capture_output=True)
+    if proc.returncode:
+        errors=[l[:200] for l in proc.stderr.splitlines() if any(k in l for k in ('Error:', 'code:', 'denied', 'ERR_', 'Cannot find', 'standard input')) and len(l)<500]
+        raise SystemExit('Nie udało się przeliczyć indeksu. '+ ' '.join(errors[:4]))
     records=[json.loads(line) for line in proc.stdout.splitlines() if line]
     print('Dokumenty:',len(records),'Komplet przed:',sum(r['before']==4 for r in records),'Komplet po:',sum(r['after']==4 for r in records))
     if args.apply:

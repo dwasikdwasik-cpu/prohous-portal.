@@ -48,3 +48,8 @@ test('sprzedawca i nabywca w scalonych kolumnach KSeF',()=>{
  const {scan,parsed}=read('Numer faktury: FV/TEST/1\nSprzedawca Nabywca\nNIP: 0000000000 NIP: 1111111111\nNazwa: Sklep Testowy Nazwa: Nabywca Testowy\nData wystawienia: 2026-12-10\nKwota należności ogółem: 123,00 PLN');
  assert.equal(parsed.supplier,'Sklep Testowy');assert.equal(scan.details.buyer.name,'Nabywca Testowy');assert.equal(scan.details.buyer.nip,'1111111111');
 });
+test('nieczytelne nagłówki skanu, tabela powtórzona przy stawce VAT',()=>{
+ const r=read('Sprzdao\nPRZEDSIĘBIORSTWO TEST SP. Z 0.0.\nNIP;.PL 123-45-67-883\nNabywca: Firma Testowa\nnr FPF./4/12/2026\nprzelew 2026-12-14    xxx    100,00   23,00   123,00\nWtm) 23%  100,00  23,00  123,00\nPodpis osoby uprawnionej');
+ assert.equal(r.parsed.gross_amount,123);assert.equal(r.scan.details.kind,'Proforma');
+ assert.equal(r.scan.details.seller.name,'PRZEDSIĘBIORSTWO TEST SP. Z O.O.');
+});
