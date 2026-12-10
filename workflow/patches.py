@@ -33,7 +33,9 @@ def crm_files(root):
         docker=once(docker,'COPY app.py .','COPY app.py .\nCOPY mailflow.py crm-form.js ./')
     if 'COPY crm_sso.py ./' not in docker:
         docker=once(docker,'COPY mailflow.py crm-form.js ./','COPY mailflow.py crm-form.js ./\nCOPY crm_sso.py ./')
-    files={name:(ROOT/name).read_text() for name in ('mailflow.py','crm_sso.py','crm-form.js')}
+    if 'COPY crm-style.css ./' not in docker:
+        docker=once(docker,'COPY crm_sso.py ./','COPY crm_sso.py ./\nCOPY crm-style.css ./')
+    files={name:(ROOT/name).read_text() for name in ('mailflow.py','crm_sso.py','crm-form.js','crm-style.css')}
     return {'app.py':source,'Dockerfile':docker,**files}
 
 def mail_files(root):
@@ -56,5 +58,7 @@ def mail_files(root):
     if 'COPY --chown=node:node mail-sso.mjs ./' not in docker:
         marker='COPY --chown=node:node public ./public'
         docker=once(docker,marker,'COPY --chown=node:node mail-sso.mjs ./\n'+marker)
-    return {'public/index.html':index,'public/mail-assign.js':(ROOT/'mail-assign.js').read_text(),
+    if '/mail-compact.css' not in index:
+        index=once(index,'</head>','<link rel="stylesheet" href="/mail-compact.css?v=desk1"><script defer src="/mail-layout.js?v=desk1"></script></head>')
+    return {'public/mail-compact.css':(ROOT/'mail-compact.css').read_text(),'public/mail-layout.js':(ROOT/'mail-layout.js').read_text(),'public/index.html':index,'public/mail-assign.js':(ROOT/'mail-assign.js').read_text(),
             'server.mjs':server,'mail-sso.mjs':(ROOT/'mail-sso.mjs').read_text(),'Dockerfile':docker}

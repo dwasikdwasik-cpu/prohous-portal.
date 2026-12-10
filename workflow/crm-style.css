@@ -1,0 +1,24 @@
+@media screen {
+:root{color-scheme:light;--text:#202c2e;--hint:#505c60;--line:#dce1dc;--paper:#f5f6f2;--focus:#715909}
+*{box-sizing:border-box}
+body{margin:0;color:var(--text);background:var(--paper);font:15px/1.48 "DM Sans",system-ui,sans-serif}
+body>header{display:flex;align-items:center;gap:16px;padding:10px max(16px,calc((100vw - 1060px)/2));background:#202c2e;color:white}
+body>header strong{font-weight:760;letter-spacing:.11em}
+body>header button{background:transparent;color:#fff;border:1px solid #6c7776}
+body>main{width:min(100%,1092px);margin:0 auto;padding:10px clamp(14px,2.1vw,30px) 42px}
+nav{display:flex;align-items:center;flex-wrap:wrap;gap:3px 6px;border:0;border-bottom:1px solid var(--line);padding:3px 0 7px}
+nav a{padding:5px 8px;color:#425150;text-decoration:none;border-radius:6px;font-size:13px;font-weight:600}
+nav a:hover,nav a[aria-current=page]{background:#e8ebe4;color:#1a292a}
+h1{font:700 clamp(26px,3vw,39px)/1.14 "DM Sans",system-ui,sans-serif;letter-spacing:-.045em;margin:19px 0 13px}
+h2{font-size:19px;letter-spacing:-.02em}
+article,details,main>form{background:white;border:1px solid var(--line);border-radius:11px;margin:8px 0;padding:clamp(12px,1.6vw,19px);box-shadow:0 2px 7px #18262005}
+form{gap:9px}form label{font-size:13px;color:var(--hint);font-weight:590}
+input,textarea,select{background:#fff;color:var(--text);border:1px solid #b9c3bd;border-radius:6px;padding:8px;font:inherit;max-width:100%}
+textarea{min-height:64px;resize:vertical}button{cursor:pointer;background:#f2c938;color:#202923;border:1px solid #d5ad29;border-radius:7px;padding:7px 13px;font:600 14px/1.35 system-ui}
+input[type=checkbox]{width:17px;height:17px;accent-color:#725921}label:has(>input[type=checkbox]){display:flex;align-items:center;gap:8px}
+form>fieldset{margin:2px 0;padding:12px;border:1px solid var(--line);border-radius:8px}fieldset label{margin:6px 0}
+a,summary{color:#4e482f}a:focus-visible,summary:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+[data-source]:empty{display:none}
+@media(min-width:660px){main>form:has([name=assignee]){display:grid;grid-template-columns:1fr 1fr}main>form:has([name=assignee])>*{grid-column:1/-1}main>form:has([name=assignee])>label:has([name=start]),main>form:has([name=assignee])>label:has([name=due]){grid-column:auto}}
+@media(max-width:600px){body>header{gap:10px}body>main{padding-top:6px}nav{gap:1px}nav a{font-size:12px}h1{margin-top:14px}input,select,textarea{font-size:16px}}
+}

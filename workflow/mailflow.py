@@ -395,5 +395,6 @@ def compatible(c,u,action,p):
 def bind(module):
     global base,legacy_init,old_page,old_act
     base=module
+    base.CSS+='\n'+Path(__file__).with_name('crm-style.css').read_text()
     legacy_init,old_page,old_act=base.init,base.dashboard,base.act
     base.init,base.dashboard,base.act,base.schedule=init,page,compatible,schedule
