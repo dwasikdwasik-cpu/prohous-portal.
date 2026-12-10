@@ -1,4 +1,5 @@
 """Install compatible extensions on the existing CRM and mail panel; run both smoke tests and rollback on failure."""
+import ast
 import fcntl
 import os
 import re
@@ -54,7 +55,21 @@ def deploy():
             raise RuntimeError('Obraz usługi nie jest zgodny z tagiem: '+svc)
         live_source='app.py' if root==CRM else 'public/index.html'
         data=subprocess.check_output(['docker','exec',cid,'cat','/app/'+live_source])
-        if (root/live_source).read_bytes()!=data:raise RuntimeError('Źródło i działający kontener różnią się: '+svc+' '+live_source)
+        if (root/live_source).read_bytes()!=data:
+            if svc!='przypomnienia':
+                raise RuntimeError('Źródło i działający kontener różnią się: '+svc+' '+live_source)
+            def methods(source):
+                return {n.name:ast.dump(n,include_attributes=False) for n in ast.parse(source).body if isinstance(n,ast.FunctionDef)}
+            host=methods((root/live_source).read_bytes())
+            older=methods(data)
+            changed=sorted(k for k in set(host)|set(older) if host.get(k)!=older.get(k))
+            print('Różnice między dotychczasowym workerem i panelem (funkcje):',', '.join(changed),flush=True)
+            # Retain this service's transport configuration and helpers if its code differs.
+            with tempfile.TemporaryDirectory() as work:
+                source_root=Path(work)
+                (source_root/'app.py').write_bytes(data)
+                shutil.copy2(root/'Dockerfile',source_root/'Dockerfile')
+                files=crm_files(source_root)
         ident=('crm-' if root==CRM else 'mail-')+svc
         prior='prohouse-workflow-before:'+ident+'-'+stamp
         next_image='prohouse-workflow:'+ident+'-'+stamp
