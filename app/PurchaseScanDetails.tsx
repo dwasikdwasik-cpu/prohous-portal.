@@ -22,7 +22,7 @@ export default function PurchaseScanDetails({scan:initial,stored}:{scan?:Record<
     ['Rodzaj',d.kind],['Numer',values.invoice_number],['Data wystawienia',values.invoice_date],
     ['Sprzedawca',d.seller?.name],['NIP sprzedawcy',d.seller?.nip],['Nabywca',d.buyer?.name],['NIP nabywcy',d.buyer?.nip],
     ['Data sprzedaży',d.sale],['Termin płatności',d.due],['Netto',d.net],['VAT',d.vat],['Brutto',values.gross_amount],['Waluta',values.currency],
-    ['Stawki VAT',d.rates?.join(', ')],['Płatność',d.payment?.join(', ')],['Numer KSeF',d.ksef],['Rachunek',d.account]
+    ['Stawki VAT',d.rates?.join(', ')],['Płatność',d.payment?.join(', ')],['Numer wydruku',d.printed],['Numer transakcji',d.transaction],['Numer KSeF',d.ksef],['Rachunek',d.account]
   ];
   return <details><summary>Dane odczytane z oryginału ({scan.pages} str.)</summary>
     {d.seller?.name && stored.supplier && stored.supplier!==d.seller.name && <p>Sprzedawca na skanie różni się od zapisu w kartotece.</p>}

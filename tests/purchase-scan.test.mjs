@@ -36,3 +36,15 @@ test('brak kwoty i rozbieżne sumy kierują do sprawdzenia',()=>{
    const {parsed}=read(t);assert.equal(parsed.gross_amount,null);assert.equal(parsed.auto_book,false);
  }
 });
+test('paragon z numerem wydruku, numerem terminala i odrębnymi sumami',()=>{
+ const {scan,parsed}=read('Sklep Testowy\nPARAGON FISKALNY\nnr wydr. 000003/0150\nSUMA PTU 5,28\nSUMA PLN 78 ,30\nNr transakcji: 123-456-123456\n2026-12-10 10:11');
+ assert.equal(parsed.invoice_number,'000003/0150');assert.equal(parsed.gross_amount,78.30);assert.equal(scan.details.transaction,'123-456-123456');
+});
+test('układ z miejscem wystawienia i terminem realizacji',()=>{
+ const r=read('Pro Forma\n2026-12-10 Miasto 2026-12-15\npieczęć firmy   data i miejsce wystawienia dokumentu     termin realizacji\nFV 123/12/2026\nDo zapłaty PLN |\n123,00 |');
+ assert.equal(r.parsed.invoice_date,'2026-12-10');assert.equal(r.parsed.invoice_number,'FV 123/12/2026');assert.equal(r.parsed.gross_amount,123);
+});
+test('sprzedawca i nabywca w scalonych kolumnach KSeF',()=>{
+ const {scan,parsed}=read('Numer faktury: FV/TEST/1\nSprzedawca Nabywca\nNIP: 0000000000 NIP: 1111111111\nNazwa: Sklep Testowy Nazwa: Nabywca Testowy\nData wystawienia: 2026-12-10\nKwota należności ogółem: 123,00 PLN');
+ assert.equal(parsed.supplier,'Sklep Testowy');assert.equal(scan.details.buyer.name,'Nabywca Testowy');assert.equal(scan.details.buyer.nip,'1111111111');
+});
