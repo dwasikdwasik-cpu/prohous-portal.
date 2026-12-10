@@ -1,6 +1,7 @@
 'use client';
 import {useRef, useState, type FormEvent} from 'react';
 import DocumentPreview from './DocumentPreview';
+import PurchaseScanDetails from './PurchaseScanDetails';
 import {db} from '../lib/supabase';
 import {savePreview} from '../lib/invoice-preview-edit.mjs';
 
@@ -75,6 +76,7 @@ export default function ClientInvoicePreview({file, title, filename, invoice, in
         }
       `}</style>
       <h3>Dane faktury</h3>
+      <PurchaseScanDetails scan={invoice.purchase_scan} stored={invoice}/>
       <p>{investmentName} · {published ? 'Opublikowana' : 'Szkic'}</p>
       <label>Numer faktury<input name="invoice_number" defaultValue={invoice.invoice_number ?? ''} readOnly={booked}/></label>
       <label>Sprzedawca<input name="supplier" defaultValue={invoice.supplier ?? ''} readOnly={booked}/></label>
