@@ -20,6 +20,7 @@ import {matchesPurchase} from '../lib/purchase-text.mjs';""")
         code=swap(code,'{tab===\'faktury\'&&<button disabled={busy||!listedInvoices.length}',"""{financeAdmin&&!previewClientId&&tab==='faktury'&&<PurchaseBackfill scan={id=>api('/api/document/'+id+'/scan',{})} refresh={refresh}/>}
           {tab==='faktury'&&<button disabled={busy||!listedInvoices.length}""")
         code=swap(code,"<small>{d.supplier||''}</small>","<small>{d.purchase_scan?.details?.seller?.name || d.supplier || ''}</small>")
+        code=swap(code,"<small>{d.purchase_scan?.details?.seller?.name || d.supplier || ''}</small></td>", "<small>{d.purchase_scan?.details?.seller?.name || d.supplier || ''}</small>{d.purchase_scan?.warnings?.length>0&&<small>Odczyt do sprawdzenia</small>}</td>")
         code=swap(code,'<option value="faktury">Faktury</option>','<option value="faktury">Faktury i paragony</option>') if code.count('<option value="faktury">Faktury</option>')==1 else code
     elif name=='app/ClientInvoicePreview.tsx':
         code=swap(code,"import DocumentPreview from './DocumentPreview';","import DocumentPreview from './DocumentPreview';\nimport PurchaseScanDetails from './PurchaseScanDetails';")
