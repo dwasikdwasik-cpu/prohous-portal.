@@ -60,5 +60,8 @@ def mail_files(root):
         docker=once(docker,marker,'COPY --chown=node:node mail-sso.mjs ./\n'+marker)
     if '/mail-compact.css' not in index:
         index=once(index,'</head>','<link rel="stylesheet" href="/mail-compact.css?v=desk1"><script defer src="/mail-layout.js?v=desk1"></script></head>')
-    return {'public/mail-compact.css':(ROOT/'mail-compact.css').read_text(),'public/mail-layout.js':(ROOT/'mail-layout.js').read_text(),'public/index.html':index,'public/mail-assign.js':(ROOT/'mail-assign.js').read_text(),
+    if '/mail-mobile-menu.js' not in index:
+        index=once(index,'</head>','<link rel="stylesheet" href="/mail-mobile-menu.css?v=1"><script defer src="/mail-mobile-menu.js?v=1"></script></head>')
+    mobile={'public/'+name:(ROOT/name).read_text() for name in ('mail-mobile-menu.js','mail-mobile-menu.css')}
+    return {**mobile,'public/mail-compact.css':(ROOT/'mail-compact.css').read_text(),'public/mail-layout.js':(ROOT/'mail-layout.js').read_text(),'public/index.html':index,'public/mail-assign.js':(ROOT/'mail-assign.js').read_text(),
             'server.mjs':server,'mail-sso.mjs':(ROOT/'mail-sso.mjs').read_text(),'Dockerfile':docker}

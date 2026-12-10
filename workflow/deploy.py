@@ -7,6 +7,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -39,13 +40,15 @@ def replace(target,value):
         os.fchmod(tmp.fileno(), (target.stat().st_mode & 0o777) if target.exists() else 0o644)
     os.replace(tmp.name,target)
 
-def deploy():
+def deploy(mail_only=False):
     stamp=datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     backup=CRM.parent/('prohouse-workflow-backup-'+stamp)
     backup.mkdir(mode=0o700)
-    crm=crm_files(CRM);mail=mail_files(MAIL)
-    nginx=nginx_config()
-    jobs=[(CRM,'panel',crm),(CRM,'przypomnienia',crm),(MAIL,'panel',mail)]
+    crm={} if mail_only else crm_files(CRM)
+    mail=mail_files(MAIL)
+    nginx=SITE.read_text() if mail_only else nginx_config()
+    jobs=[] if mail_only else [(CRM,'panel',crm),(CRM,'przypomnienia',crm)]
+    jobs.append((MAIL,'panel',mail))
     images=[];installed=[];activated=[]
     for root,svc,files in jobs:
         cid=compose(root,'ps','-q',svc)
@@ -85,7 +88,7 @@ def deploy():
                 dest=stage/name;dest.parent.mkdir(exist_ok=True,parents=True);dest.write_text(value);dest.chmod(0o644)
                 owner='--chown=node:node ' if root==MAIL else ''
                 instructions.append('COPY '+owner+name+' /app/'+name)
-            instructions+=['RUN node --check /app/public/mail-layout.js && node --check /app/public/mail-assign.js && node --check /app/mail-sso.mjs && node --check /app/server.mjs'] if root==MAIL else ['RUN python -m py_compile /app/app.py /app/mailflow.py /app/crm_sso.py']
+            instructions+=['RUN node --check /app/public/mail-mobile-menu.js && node --check /app/public/mail-layout.js && node --check /app/public/mail-assign.js && node --check /app/mail-sso.mjs && node --check /app/server.mjs'] if root==MAIL else ['RUN python -m py_compile /app/app.py /app/mailflow.py /app/crm_sso.py']
             (stage/'Dockerfile').write_text('\n'.join(instructions)+'\n')
             run('docker','build','--pull=false','-t',next_image,'.',root=stage)
         if root==CRM and svc=='panel':
@@ -94,7 +97,7 @@ def deploy():
             run('docker','cp',cid+':/tmp/wf-backup-'+stamp+'.db',str(backup/'crm-before.db'))
             run('docker','exec',cid,'rm','/tmp/wf-backup-'+stamp+'.db')
         images.append((root,svc,old,tag,next_image))
-    sso_keys.install(compose(CRM,'ps','-q','panel'),compose(MAIL,'ps','-q','panel'))
+    if not mail_only:sso_keys.install(compose(CRM,'ps','-q','panel'),compose(MAIL,'ps','-q','panel'))
     changes={**{CRM/k:v.encode() for k,v in crm.items()},**{MAIL/k:v.encode() for k,v in mail.items()},SITE:nginx.encode()}
     try:
         for index,(target,data) in enumerate(changes.items()):
@@ -113,6 +116,8 @@ def deploy():
                 check_http('http://127.0.0.1:18754/?view=assign',b'/workflow/form.js')
                 check_http('http://127.0.0.1:18754/workflow/form.js',b'data-contact')
                 check_http('http://127.0.0.1:3085/',b'/mail-assign.js')
+                check_http('http://127.0.0.1:3085/mail-mobile-menu.js',b'mobile-mail-menu-toggle')
+                check_http('http://127.0.0.1:3085/mail-mobile-menu.css',b'mail-phone')
                 check_http('http://127.0.0.1:3085/mail-layout.js',b'appendOlder')
                 check_http('http://127.0.0.1:3085/mail-compact.css',b'mail-reading')
                 check_http('http://127.0.0.1:3085/mail-assign.js',b'Przypisz polecenie')
@@ -123,8 +128,9 @@ def deploy():
         for root,svc,old,tag,nxt in images:
             cid=compose(root,'ps','-q',svc)
             if run('docker','inspect','-f','{{.State.Running}}',cid)!='true':raise RuntimeError(svc+' nie działa')
-        worker=compose(CRM,'ps','-q','przypomnienia')
-        print(run('docker','exec',worker,'python','-c',"import app; print('Harmonogram:',app.schedule.__module__,app.now().tzinfo); assert app.schedule.__module__=='mailflow'"),flush=True)
+        if not mail_only:
+            worker=compose(CRM,'ps','-q','przypomnienia')
+            print(run('docker','exec',worker,'python','-c',"import app; print('Harmonogram:',app.schedule.__module__,app.now().tzinfo); assert app.schedule.__module__=='mailflow'"),flush=True)
         print('WDROZONE. Kopia poprzedniej wersji:',backup, flush=True)
     except BaseException:
         for target,before in reversed(installed):
@@ -137,4 +143,5 @@ def deploy():
         raise
 if __name__=='__main__':
     with (CRM/'.workflow-deploy.lock').open('a') as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX);deploy()
+        if sys.argv[1:] not in ([],['--mail-only']):raise SystemExit('Nieznana opcja wdrożenia.')
+        fcntl.flock(lock,fcntl.LOCK_EX);deploy(mail_only=bool(sys.argv[1:]))
