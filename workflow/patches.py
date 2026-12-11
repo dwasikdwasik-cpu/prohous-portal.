@@ -62,7 +62,9 @@ def mail_files(root):
         index=once(index,'</head>','<link rel="stylesheet" href="/mail-compact.css?v=desk1"><script defer src="/mail-layout.js?v=desk1"></script></head>')
     mobile_tags='<link rel="stylesheet" href="/mail-mobile-menu.css?v=2"><script defer src="/mail-mobile-menu.js?v=2"></script>'
     index=re.sub(r'<link rel="stylesheet" href="/mail-mobile-menu\.css(?:\?[^"]*)?"><script defer src="/mail-mobile-menu\.js(?:\?[^"]*)?"></script>', '', index)
-    index=once(index,'</head>',mobile_tags+'</head>')
-    mobile={'public/'+name:(ROOT/name).read_text() for name in ('mail-mobile-menu.js','mail-mobile-menu.css')}
-    return {**mobile,'public/mail-compact.css':(ROOT/'mail-compact.css').read_text(),'public/mail-layout.js':(ROOT/'mail-layout.js').read_text(),'public/index.html':index,'public/mail-assign.js':(ROOT/'mail-assign.js').read_text(),
+    desktop_tags='<link rel="stylesheet" media="(min-width: 821px)" href="/mail-desktop-tools.css?v=1"><script defer src="/mail-desktop-tools.js?v=1"></script>'
+    index=index.replace(desktop_tags,'')
+    index=once(index,'</head>',desktop_tags+mobile_tags+'</head>')
+    menus={'public/'+name:(ROOT/name).read_text() for name in ('mail-desktop-tools.js','mail-desktop-tools.css','mail-mobile-menu.js','mail-mobile-menu.css')}
+    return {**menus,'public/mail-compact.css':(ROOT/'mail-compact.css').read_text(),'public/mail-layout.js':(ROOT/'mail-layout.js').read_text(),'public/index.html':index,'public/mail-assign.js':(ROOT/'mail-assign.js').read_text(),
             'server.mjs':server,'mail-sso.mjs':(ROOT/'mail-sso.mjs').read_text(),'Dockerfile':docker}
