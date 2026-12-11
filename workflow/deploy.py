@@ -88,7 +88,7 @@ def deploy(mail_only=False):
                 dest=stage/name;dest.parent.mkdir(exist_ok=True,parents=True);dest.write_text(value);dest.chmod(0o644)
                 owner='--chown=node:node ' if root==MAIL else ''
                 instructions.append('COPY '+owner+name+' /app/'+name)
-            instructions+=['RUN node --check /app/public/mail-mobile-menu.js && node --check /app/public/mail-layout.js && node --check /app/public/mail-assign.js && node --check /app/mail-sso.mjs && node --check /app/server.mjs'] if root==MAIL else ['RUN python -m py_compile /app/app.py /app/mailflow.py /app/crm_sso.py']
+            instructions+=['RUN node --check /app/public/mail-desktop-tools.js && node --check /app/public/mail-mobile-menu.js && node --check /app/public/mail-layout.js && node --check /app/public/mail-assign.js && node --check /app/mail-sso.mjs && node --check /app/server.mjs'] if root==MAIL else ['RUN python -m py_compile /app/app.py /app/mailflow.py /app/crm_sso.py']
             (stage/'Dockerfile').write_text('\n'.join(instructions)+'\n')
             run('docker','build','--pull=false','-t',next_image,'.',root=stage)
         if root==CRM and svc=='panel':
@@ -116,6 +116,9 @@ def deploy(mail_only=False):
                 check_http('http://127.0.0.1:18754/?view=assign',b'/workflow/form.js')
                 check_http('http://127.0.0.1:18754/workflow/form.js',b'data-contact')
                 check_http('http://127.0.0.1:3085/',b'/mail-assign.js')
+                check_http('http://127.0.0.1:3085/',b'/mail-desktop-tools.js?v=1')
+                check_http('http://127.0.0.1:3085/mail-desktop-tools.css',b'#mail-tools-panel')
+                check_http('http://127.0.0.1:3085/mail-desktop-tools.js',b'mail-tools-toggle')
                 check_http('http://127.0.0.1:3085/mail-mobile-menu.js',b'mobile-mail-menu-toggle')
                 check_http('http://127.0.0.1:3085/mail-mobile-menu.css',b'mail-phone')
                 check_http('http://127.0.0.1:3085/mail-layout.js',b'appendOlder')
