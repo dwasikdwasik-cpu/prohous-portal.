@@ -1,0 +1,80 @@
+@media screen and (min-width:821px) {
+  #app.mail-desktop > main:has(#mail-view:not([hidden])) {
+    padding:4px clamp(8px,1vw,16px) 7px;
+  }
+  #app.mail-desktop > main > header {
+    position:relative; z-index:8; display:flex; flex:0 0 auto; align-items:center;
+    flex-wrap:nowrap; gap:8px; min-height:40px; margin:0 0 4px; padding:2px 0 4px;
+    background:transparent; border:0; border-bottom:1px solid #deddd6;
+  }
+  #app.mail-desktop > main > header > div:has(#page-title) {min-width:0; margin-right:auto}
+  #app.mail-desktop header :is(.eyebrow, .kicker),
+  #app.mail-desktop header > div:has(#page-title)::before,
+  #app.mail-desktop header #page-title::before {display:none}
+  #app.mail-desktop #page-title {
+    margin:0; font:700 clamp(16px,1.35vw,22px)/1.15 system-ui,sans-serif;
+    color:#1e2a2a; letter-spacing:-.035em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  #app.mail-desktop header .mail-compose-actions {margin:0; flex-wrap:nowrap!important}
+  #app.mail-desktop header :is(#compose,#mail-assign-command,#mail-tools-toggle) {
+    display:inline-flex; align-items:center; justify-content:center; gap:5px;
+    height:32px; min-height:32px; margin:0; padding:0 10px;
+    border-radius:7px; font:650 12px/1.1 system-ui,sans-serif; white-space:nowrap;
+  }
+  #app.mail-desktop #mail-tools-toggle {
+    color:#26352f; border:1px solid #cccec5; background:#fff;
+  }
+  #app.mail-desktop #mail-tools-toggle::after {
+    content:""; width:6px; height:6px; margin:0 1px 3px 4px;
+    border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+  }
+  #app.mail-desktop #mail-tools-toggle[aria-expanded="true"] {background:#f4f1e7; border-color:#c3b994}
+  #app.mail-desktop #mail-tools-toggle[aria-expanded="true"]::after {transform:translateY(3px) rotate(225deg)}
+  #app.mail-desktop #mail-tools-panel {
+    position:absolute; inset-inline-end:0; top:100%; z-index:10;
+    box-sizing:border-box; width:min(100%,960px); max-height:calc(100dvh - 60px);
+    overflow:auto; overscroll-behavior:contain; padding:10px 12px;
+    color:#23312d; background:white; border:1px solid #d5d8ce; border-radius:12px;
+    box-shadow:0 8px 26px #17281d26;
+  }
+  #app.mail-desktop #mail-tools-panel[hidden] {display:none!important}
+  #app.mail-desktop #mail-tools-panel .toolbar {
+    display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,.82fr) minmax(0,1.55fr);
+    gap:10px; align-items:end; margin:0; padding:0; background:none; border:0; box-shadow:none;
+  }
+  #app.mail-desktop #mail-tools-panel .account-field {
+    display:grid; gap:3px; margin:0; color:#4c5951;
+  }
+  #app.mail-desktop #mail-tools-panel .account-field span {
+    position:static; font:600 11px/1.3 system-ui,sans-serif; text-transform:none; letter-spacing:0;
+  }
+  #app.mail-desktop #mail-tools-panel .toolbar :is(select,.search) {
+    width:100%; height:34px; min-height:34px; border:1px solid #d6d9cd; border-radius:6px;
+  }
+  #app.mail-desktop #mail-tools-panel .search {grid-column:auto; background:#f7f8f5}
+  #app.mail-desktop #mail-tools-panel .mail-options {padding:7px 0; gap:3px 15px}
+  #app.mail-desktop #mail-tools-panel .mail-options summary {padding:5px 3px}
+  #app.mail-desktop #mail-tools-panel .mail-options details:not([open]) > :not(summary) {display:none}
+  #app.mail-desktop #mail-tools-panel .mail-filters {display:flex; flex-wrap:wrap; margin:5px 0; padding:0; gap:7px}
+  #app.mail-desktop #mail-tools-panel .mail-layout-choice {width:fit-content; margin:3px 0; font-size:12px}
+  #app.mail-desktop #mail-tools-panel .header-right {
+    width:100%; display:flex; flex-wrap:wrap; justify-content:flex-start; align-items:center;
+    gap:6px; margin:0; padding:7px 0 0; border-top:1px solid #e4e6df;
+  }
+  #app.mail-desktop main > .mail-draft-tabs:empty {display:none}
+  #app.mail-desktop #mail-view .mail-layout[data-reading-layout="bottom"]:has(#reader > .empty) {
+    grid-template-rows:minmax(0,1fr) auto;
+  }
+  #app.mail-desktop #mail-view .mail-layout[data-reading-layout="bottom"] #reader:has(> .empty) {
+    padding:4px 10px;
+  }
+  #app.mail-desktop #mail-view #reader > .empty {
+    min-height:0; padding:3px; display:flex; align-items:center; justify-content:center; gap:5px;
+  }
+  #app.mail-desktop #mail-view #reader > .empty :is(.empty-symbol,h2) {display:none}
+  #app.mail-desktop #mail-view #reader > .empty p {margin:0; font-size:12px}
+}
+@media screen and (min-width:821px) and (prefers-reduced-motion:no-preference) {
+  #mail-tools-panel:not([hidden]) {animation:mail-tools-enter 130ms ease-out}
+  @keyframes mail-tools-enter {from {opacity:0;transform:translateY(-4px)} to {opacity:1;transform:none}}
+}
