@@ -1,0 +1,74 @@
+[
+  [
+    "revision:number;terms:Term[]",
+    "revision:number;terms:Term[];deleted_at?:string"
+  ],
+  [
+    "manage=false,initiallyOpen=false,previewClient}:Props){",
+    "manage:requested=false,initiallyOpen=false,previewClient}:Props){\n const manage=requested&&!previewClient;\n const [showTrash,setShowTrash]=useState(false);\n const trash=manage&&showTrash;\n const moving=useRef(false);"
+  ],
+  [
+    "const {data,error}=await db.rpc('prohouse_invoice_history',{inv:investmentId,preview:previewClient||null});",
+    "const {data,error}=trash?await db.rpc('prohouse_issued_trash',{inv:investmentId}):await db.rpc('prohouse_invoice_history',{inv:investmentId,preview:previewClient||null});"
+  ],
+  [
+    "},[investmentId,previewClient]);",
+    "},[investmentId,previewClient,trash]);"
+  ],
+  [
+    " async function settle(i:Invoice,t:Term){",
+    " async function move(i:Invoice){\n  if(!manage||editor||working||moving.current||trash!==Boolean(i.deleted_at))return;\n  const paid=i.total_cents-outstanding(i);\n  const title='Faktura '+i.number+' · '+money(i.total_cents)+' brutto\\nInwestycja: '+investmentName;\n  const notice=trash?'Przywrócić fakturę? Klient ponownie zobaczy dokument i harmonogram płatności.':\n   'Przenieść fakturę do kosza? Klient straci dostęp do dokumentu i pliku PDF. Ta operacja nie anuluje wystawionej faktury.';\n  const payments=paid>0?'\\nPotwierdzone wpłaty ('+money(paid)+') pozostaną zapisane.':'';\n  if(!window.confirm(title+'\\n\\n'+notice+payments))return;\n  moving.current=true;setWorking(true);setMessage('');\n  try{\n   await change(i.id,i.revision,trash?'restore':'trash',{});\n   setMessage(trash?'Przywrócono fakturę '+i.number+'. Klient ponownie ją widzi.':\n    'Faktura '+i.number+' trafiła do kosza. Możesz ją przywrócić z kosza faktur.');\n  }catch(e){setMessage(errorText(e))}finally{moving.current=false;setWorking(false)}\n }\n async function settle(i:Invoice,t:Term){"
+  ],
+  [
+    "{!editor&&<button type=\"button\" onClick={()=>{setMessage('');setEditor('new')}}>Wgraj fakturę ProHouse</button>}",
+    "{manage&&!editor&&<div className=\"actions\">\n    {!trash&&<button type=\"button\" disabled={working} onClick={()=>{setMessage('');setEditor('new')}}>Wgraj fakturę ProHouse</button>}\n    <button className=\"secondary\" type=\"button\" disabled={working} onClick={()=>{\n     sequence.current++;setItems(null);setMessage('');setLoadError('');setShowTrash(!trash)\n    }}>{trash?'Wróć do wystawionych faktur':'Kosz faktur'}</button>\n   </div>}"
+  ],
+  [
+    "{manage&&editor&&<InvoiceEditor",
+    "{trash&&<div className=\"notice\"><strong>Kosz faktur</strong><p>Usunięte faktury widzi tylko administrator. Przywrócenie udostępni klientowi dokument wraz z historią wpłat.</p></div>}\n  {manage&&!trash&&editor&&<InvoiceEditor"
+  ],
+  [
+    "Brak wystawionych faktur dla tej inwestycji.",
+    "{trash?'Kosz faktur tej inwestycji jest pusty.':'Brak wystawionych faktur dla tej inwestycji.'}"
+  ],
+  [
+    "<h3>Wystawione faktury</h3>",
+    "</>}<h3>{trash?'Usunięte faktury':'Wystawione faktury'}</h3>"
+  ],
+  [
+    "<h4>Faktura {i.number}</h4>",
+    "<h4>Faktura {i.number}</h4>\n    {trash&&i.deleted_at&&<small>Usunięto {new Date(i.deleted_at).toLocaleString('pl-PL',{timeZone:'Europe/Warsaw'})}</small>}"
+  ],
+  [
+    "{manage&&<button type=\"button\" className=\"secondary\" disabled={working||!!editor}",
+    "{manage&&!trash&&<button type=\"button\" className=\"secondary\" disabled={working||!!editor}"
+  ],
+  [
+    "{i.has_pdf&&<button",
+    "{!trash&&i.has_pdf&&<button"
+  ],
+  [
+    "{manage&&<button className=\"secondary\" type=\"button\" disabled={working||!!editor}",
+    "{manage&&!trash&&<button className=\"secondary\" type=\"button\" disabled={working||!!editor}"
+  ],
+  [
+    "Edytuj fakturę</button>}",
+    "Edytuj fakturę</button>}\n     {manage&&<button className={trash?'secondary':'secondary danger'} type=\"button\" disabled={working||!!editor}\n      aria-label={(trash?'Przywróć fakturę ':'Usuń fakturę ')+i.number}\n      onClick={()=>void move(i)}>{trash?'Przywróć fakturę':'Usuń fakturę'}</button>}"
+  ],
+  [
+    "throw Error(error.code==='23505'?'Faktura o tym numerze już jest w historii tej inwestycji.':",
+    "throw Error(error.code==='23505'?(action==='restore'?'Nie przywrócono faktury. W tej inwestycji istnieje już aktywna faktura o tym numerze.':'Faktura o tym numerze już jest w historii tej inwestycji.'): "
+  ],
+  [
+    "const {error}=await db.rpc('manage_prohouse_invoice',{inv:investmentId,invoice,version,action,details});",
+    "const {error}=action==='trash'||action==='restore'\n   ?await db.rpc('move_prohouse_invoice',{inv:investmentId,invoice,version,action})\n   :await db.rpc('manage_prohouse_invoice',{inv:investmentId,invoice,version,action,details});"
+  ],
+  [
+    "{items&&!loadError&&<div className={styles.latest}>",
+    "{!trash&&items&&!loadError&&<div className={styles.latest}>"
+  ],
+  [
+    "<h3>Historia płatności za faktury ProHouse</h3>",
+    "{!trash&&<><h3>Historia płatności za faktury ProHouse</h3>"
+  ]
+]

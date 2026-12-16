@@ -4,7 +4,7 @@ import {db} from '../lib/supabase';
 import styles from './IssuedInvoices.module.css';
 
 type Term={id:string;due_on:string;cents:number;paid_at:string|null};
-type Invoice={id:string;number:string;issued_on:string;created_at:string;total_cents:number;has_pdf:boolean;revision:number;terms:Term[]};
+type Invoice={id:string;number:string;issued_on:string;created_at:string;total_cents:number;has_pdf:boolean;revision:number;terms:Term[];deleted_at?:string};
 type Props={investmentId:string;investmentName:string;manage?:boolean;previewClient?:string};
 const currency=new Intl.NumberFormat('pl-PL',{style:'currency',currency:'PLN'});
 const money=(cents:number)=>currency.format(cents/100);
@@ -18,17 +18,21 @@ function paymentState(i:Invoice) {
 function Badge({paid,text}:{paid:boolean;text:string}) {
  return <span className={paid?styles.paid:styles.due}>{text}</span>;
 }
-export default function IssuedInvoices({investmentId,investmentName,manage=false,previewClient}:Props){
+export default function IssuedInvoices({investmentId,investmentName,manage:requested=false,previewClient}:Props){
+ const manage=requested&&!previewClient;
+ const [showTrash,setShowTrash]=useState(false);
+ const trash=manage&&showTrash;
+ const moving=useRef(false);
  const [items,setItems]=useState<Invoice[]|null>(null),[message,setMessage]=useState(''),[loadError,setLoadError]=useState('');
  const [working,setWorking]=useState(false),[editor,setEditor]=useState<Invoice|'new'|null>(null);
  const sequence=useRef(0);
  const load=useCallback(async()=>{
   const ticket=++sequence.current;
-  const {data,error}=await db.rpc('prohouse_invoice_history',{inv:investmentId,preview:previewClient||null});
+  const {data,error}=trash?await db.rpc('prohouse_issued_trash',{inv:investmentId}):await db.rpc('prohouse_invoice_history',{inv:investmentId,preview:previewClient||null});
   if(ticket!==sequence.current)return;
   if(error){setItems(null);setLoadError('Nie udało się pobrać historii faktur.');return}
   setItems(data||[]);setLoadError('');
- },[investmentId,previewClient]);
+ },[investmentId,previewClient,trash]);
  useEffect(()=>{
   void load();
   const refresh=()=>{if(document.visibilityState==='visible')void load()};
@@ -36,13 +40,30 @@ export default function IssuedInvoices({investmentId,investmentName,manage=false
   return ()=>{sequence.current++;window.clearInterval(timer);window.removeEventListener('focus',refresh)};
  },[load]);
  async function change(invoice:string,version:number,action:string,details:Record<string,unknown>){
-  const {error}=await db.rpc('manage_prohouse_invoice',{inv:investmentId,invoice,version,action,details});
+  const {error}=action==='trash'||action==='restore'
+   ?await db.rpc('move_prohouse_invoice',{inv:investmentId,invoice,version,action})
+   :await db.rpc('manage_prohouse_invoice',{inv:investmentId,invoice,version,action,details});
   if(error){
    await load();
-   throw Error(error.code==='23505'?'Faktura o tym numerze już jest w historii tej inwestycji.':
+   throw Error(error.code==='23505'?(action==='restore'?'Nie przywrócono faktury. W tej inwestycji istnieje już aktywna faktura o tym numerze.':'Faktura o tym numerze już jest w historii tej inwestycji.'): 
     error.code==='P0001'?error.message:'Nie udało się zapisać faktury. Sprawdź dane i spróbuj ponownie.');
   }
   await load();
+ }
+ async function move(i:Invoice){
+  if(!manage||editor||working||moving.current||trash!==Boolean(i.deleted_at))return;
+  const paid=i.total_cents-outstanding(i);
+  const title='Faktura '+i.number+' · '+money(i.total_cents)+' brutto\nInwestycja: '+investmentName;
+  const notice=trash?'Przywrócić fakturę? Klient ponownie zobaczy dokument i harmonogram płatności.':
+   'Przenieść fakturę do kosza? Klient straci dostęp do dokumentu i pliku PDF. Ta operacja nie anuluje wystawionej faktury.';
+  const payments=paid>0?'\nPotwierdzone wpłaty ('+money(paid)+') pozostaną zapisane.':'';
+  if(!window.confirm(title+'\n\n'+notice+payments))return;
+  moving.current=true;setWorking(true);setMessage('');
+  try{
+   await change(i.id,i.revision,trash?'restore':'trash',{});
+   setMessage(trash?'Przywrócono fakturę '+i.number+'. Klient ponownie ją widzi.':
+    'Faktura '+i.number+' trafiła do kosza. Możesz ją przywrócić z kosza faktur.');
+  }catch(e){setMessage(errorText(e))}finally{moving.current=false;setWorking(false)}
  }
  async function settle(i:Invoice,t:Term){
   if(!window.confirm((t.paid_at?'Cofnąć potwierdzenie wpłaty':'Potwierdzić otrzymanie wpłaty')+' '+money(t.cents)+' za fakturę '+i.number+'?'))return;
@@ -66,26 +87,36 @@ export default function IssuedInvoices({investmentId,investmentName,manage=false
  return <section className={'panel '+styles.section} aria-label={manage?'Wystawione faktury za Prohouse':'Faktury od ProHouse'}>
   <div className="section-head"><div><h2>{manage?'Wystawione faktury za Prohouse':'Faktury od ProHouse'}</h2>
    <p className="muted">{manage?'Faktury dla inwestycji „'+investmentName+'”. W tym miejscu potwierdzasz otrzymane wpłaty.':'Faktury i terminy płatności za Twoją inwestycję.'}</p></div>
-   {manage&&!editor&&<button type="button" onClick={()=>{setMessage('');setEditor('new')}}>Wgraj fakturę ProHouse</button>}
+   {manage&&!editor&&<div className="actions">
+    {!trash&&<button type="button" disabled={working} onClick={()=>{setMessage('');setEditor('new')}}>Wgraj fakturę ProHouse</button>}
+    <button className="secondary" type="button" disabled={working} onClick={()=>{
+     sequence.current++;setItems(null);setMessage('');setLoadError('');setShowTrash(!trash)
+    }}>{trash?'Wróć do wystawionych faktur':'Kosz faktur'}</button>
+   </div>}
   </div>
-  {manage&&editor&&<InvoiceEditor key={editor==='new'?'new':editor.id} invoice={editor==='new'?null:editor} onCancel={()=>setEditor(null)}
+  {trash&&<div className="notice"><strong>Kosz faktur</strong><p>Usunięte faktury widzi tylko administrator. Przywrócenie udostępni klientowi dokument wraz z historią wpłat.</p></div>}
+  {manage&&!trash&&editor&&<InvoiceEditor key={editor==='new'?'new':editor.id} invoice={editor==='new'?null:editor} onCancel={()=>setEditor(null)}
    onSave={async(id,revision,details)=>{await change(id,revision,'save',details);setEditor(null);setMessage('Zapisano fakturę. Jest widoczna w panelu klienta.')}}/>}
   {message&&<p role="status" className="notice">{message}</p>}
   {loadError?<div role="alert">{loadError} <button className="link" onClick={()=>void load()}>Spróbuj ponownie</button></div>:
-   !items?<p role="status">Wczytywanie faktur…</p>:!latest?<p className="muted">Brak wystawionych faktur dla tej inwestycji.</p>:<>
+   !items?<p role="status">Wczytywanie faktur…</p>:!latest?<p className="muted">{trash?'Kosz faktur tej inwestycji jest pusty.':'Brak wystawionych faktur dla tej inwestycji.'}</p>:<>
    {!manage&&<div className={styles.latest}><div><span className={styles.label}>{isNew?'Nowa faktura':'Ostatnio dodana faktura'}</span>
     <h3>{latest.number}</h3><p>Wystawiona {day(latest.issued_on)} · {money(latest.total_cents)} brutto</p></div>
     <div><Badge paid={outstanding(latest)===0} text={paymentState(latest)}/><p><strong>Pozostało {money(outstanding(latest))}</strong></p>
     {latest.has_pdf&&<button className="link" disabled={working} onClick={()=>void download(latest)}>Pobierz fakturę PDF</button>}</div></div>}
-   <h3>Historia faktur</h3>
+   <h3>{trash?'Usunięte faktury':'Historia faktur'}</h3>
    {items.map(i=><article key={i.id} className={styles.record}><div className="section-head"><div><h4>Faktura {i.number}</h4>
+    {trash&&i.deleted_at&&<small>Usunięto {new Date(i.deleted_at).toLocaleString('pl-PL',{timeZone:'Europe/Warsaw'})}</small>}
     <p className="muted">{day(i.issued_on)} · {money(i.total_cents)} brutto</p></div><Badge paid={outstanding(i)===0} text={paymentState(i)}/></div>
     <ul className={styles.terms}>{i.terms.map((t,n)=><li key={t.id}><div><b>Transza {n+1}</b><small>Termin {day(t.due_on)}{t.paid_at?' · Wpłatę potwierdzono '+new Date(t.paid_at).toLocaleDateString('pl-PL',{timeZone:'Europe/Warsaw'}):''}</small></div>
      <strong>{money(t.cents)}</strong><Badge paid={!!t.paid_at} text={t.paid_at?'Zapłacone':'Do zapłaty'}/>
-     {manage&&<button type="button" className="secondary" disabled={working||!!editor} onClick={()=>void settle(i,t)}>{t.paid_at?'Cofnij potwierdzenie':'Potwierdź wpłatę'}</button>}
+     {manage&&!trash&&<button type="button" className="secondary" disabled={working||!!editor} onClick={()=>void settle(i,t)}>{t.paid_at?'Cofnij potwierdzenie':'Potwierdź wpłatę'}</button>}
     </li>)}</ul><div className="actions">
-     {i.has_pdf&&<button className="link" disabled={working} onClick={()=>void download(i)}>Pobierz PDF</button>}
-     {manage&&<button className="secondary" type="button" disabled={working||!!editor} onClick={()=>{setEditor(i);setMessage('')}}>Edytuj fakturę</button>}
+     {!trash&&i.has_pdf&&<button className="link" disabled={working} onClick={()=>void download(i)}>Pobierz PDF</button>}
+     {manage&&!trash&&<button className="secondary" type="button" disabled={working||!!editor} onClick={()=>{setEditor(i);setMessage('')}}>Edytuj fakturę</button>}
+     {manage&&<button className={trash?'secondary':'secondary danger'} type="button" disabled={working||!!editor}
+      aria-label={(trash?'Przywróć fakturę ':'Usuń fakturę ')+i.number}
+      onClick={()=>void move(i)}>{trash?'Przywróć fakturę':'Usuń fakturę'}</button>}
     </div></article>)}
   </>}
  </section>;
