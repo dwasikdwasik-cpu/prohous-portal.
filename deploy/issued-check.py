@@ -22,3 +22,22 @@ def inspect(root):
 if __name__=='__main__':
     import sys
     inspect(Path(sys.argv[1]))
+    # Print only structure and code paths needed to exclude trashed invoices
+    # from reminders. Never query invoice or delivery rows.
+    print(sql("""
+    select 'Mail fields: '||string_agg(column_name,', ' order by ordinal_position) from information_schema.columns
+    where table_schema='private' and table_name='invoice_mail';
+    select pg_get_triggerdef(oid) from pg_trigger where tgname='invoice_mail_event';
+    select p.proname,md5(p.prosrc),pg_get_function_identity_arguments(p.oid)
+    from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where p.proname in ('manage_prohouse_invoice','prohouse_invoice_history','prohouse_invoice_pdf',
+        'queue_invoice_mail','claim_invoice_mail') and n.nspname in ('private','public');
+    select left(regexp_replace(line,'[[:alnum:]._%+-]+@[[:alnum:].-]+','[email]','g'),175)
+    from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    cross join lateral regexp_split_to_table(p.prosrc,chr(10)) with ordinality as body(line,pos)
+    where n.nspname in ('private','public') and p.proname in
+      ('queue_invoice_mail','claim_invoice_mail')
+      and line ~* '(invoice_mail|issued_invoices|invoice_terms|old[.]|new[.]|if action|update |insert into|where |for update|return |join |from |deleted_at|order by|limit |begin|select |end if)'
+      and line !~* '(password|token|key=|authorization|secret|https?:|@)'
+    order by p.proname desc,pos;
+    """),flush=True)
