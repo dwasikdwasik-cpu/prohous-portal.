@@ -11,7 +11,7 @@ export default function PurchaseScanDetails({scan:initial,stored}:{scan?:Record<
       const result=await response.json();if(!response.ok)throw Error(result.error||'Błąd odczytu.');
       const fresh=await db.from('documents').select('purchase_scan').eq('id',stored.id).single();
       if(fresh.error)throw fresh.error;
-      setScan(fresh.data.purchase_scan);setNotice('Odczyt zapisany.');
+      setScan(fresh.data.purchase_scan);setNotice('Odczyt zaktualizowany. Pola formularza pozostały bez zmian.');
     }catch(error){setNotice(error instanceof Error?error.message:'Nie udało się odczytać dokumentu.');}
     finally{setBusy(false);}
   }
@@ -24,7 +24,7 @@ export default function PurchaseScanDetails({scan:initial,stored}:{scan?:Record<
     ['Data sprzedaży',d.sale],['Termin płatności',d.due],['Netto',d.net],['VAT',d.vat],['Brutto',values.gross_amount],['Waluta',values.currency],
     ['Stawki VAT',d.rates?.join(', ')],['Płatność',d.payment?.join(', ')],['Numer wydruku',d.printed],['Numer transakcji',d.transaction],['Numer KSeF',d.ksef],['Rachunek',d.account]
   ];
-  return <details><summary>Dane odczytane z oryginału ({scan.pages} str.)</summary>
+  return <details><summary>Odczyt OCR do porównania ({scan.pages} str.)</summary>
     {d.seller?.name && stored.supplier && stored.supplier!==d.seller.name && <p>Sprzedawca na skanie różni się od zapisu w kartotece.</p>}
     {action}<dl>{rows.filter(([,v])=>v!=null && v!=='').map(([key,v])=><div key={key}><dt>{key}</dt><dd>{String(v)}</dd></div>)}</dl>
     {d.items?.length>0 && <details><summary>Pozycje dokumentu</summary><pre style={{whiteSpace:'pre-wrap'}}>{d.items.join('\n')}</pre></details>}

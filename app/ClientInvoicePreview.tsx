@@ -3,7 +3,8 @@ import {useRef, useState, type FormEvent} from 'react';
 import DocumentPreview from './DocumentPreview';
 import PurchaseScanDetails from './PurchaseScanDetails';
 import {db} from '../lib/supabase';
-import {savePreview} from '../lib/invoice-preview-edit.mjs';
+import {accountingMessage} from '../lib/accounting-status.mjs';
+import {saveInvoice} from '../lib/invoice-preview-edit.mjs';
 
 type Invoice = Record<string, any>;
 type Props = {
@@ -14,7 +15,7 @@ type Props = {
   investmentName?: string;
   invoicesVisible: boolean;
   onClose: () => void;
-  onSaved: (message: string, corrected: boolean) => Promise<void>;
+  onSaved: (message: string, corrected: boolean, fresh: Invoice) => Promise<void>;
 };
 
 export default function ClientInvoicePreview({file, title, filename, invoice, investmentName, invoicesVisible, onClose, onSaved}: Props) {
@@ -28,17 +29,19 @@ export default function ClientInvoicePreview({file, title, filename, invoice, in
     event.preventDefault();
     if (!invoice || saving.current) return;
     const button = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
-    const publish = button?.value === 'publish' && !published;
+    const book = button?.value === 'book' && !booked;
+    const publish = (button?.value === 'publish' || book) && !published;
     const form = new FormData(event.currentTarget);
     saving.current = true;
     setBusy(true);
     setError('');
     try {
-      const changes = await savePreview(db, invoice, form, publish);
+      const {changes, fresh} = await saveInvoice(db, invoice, form, publish, book);
       let result = publish ? 'Opublikowano fakturę.' : published ? 'Zapisano zmiany faktury.' : 'Zapisano szkic faktury.';
       if (publish || published) result += invoicesVisible ? ' Faktura jest widoczna w panelu klienta.' : ' Faktury są ukryte w ustawieniach tej inwestycji.';
       const corrected = ['invoice_number', 'invoice_date', 'gross_amount', 'currency', 'supplier'].some(field => field in changes);
-      await onSaved(result, corrected);
+      result += ' ' + accountingMessage(fresh);
+      await onSaved(result, corrected, fresh);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Nie udało się zapisać faktury.');
     } finally {
@@ -76,8 +79,10 @@ export default function ClientInvoicePreview({file, title, filename, invoice, in
         }
       `}</style>
       <h3>Dane faktury</h3>
+      <small>Na liście pojawią się dane z formularza. Ponowny odczyt służy do porównania.</small>
       <PurchaseScanDetails scan={invoice.purchase_scan} stored={invoice}/>
       <p>{investmentName} · {published ? 'Opublikowana' : 'Szkic'}</p>
+      <fieldset disabled={busy} style={{display:'grid',gap:10,border:0,padding:0,margin:0,minWidth:0}}>
       <label>Numer faktury<input name="invoice_number" defaultValue={invoice.invoice_number ?? ''} readOnly={booked}/></label>
       <label>Sprzedawca<input name="supplier" defaultValue={invoice.supplier ?? ''} readOnly={booked}/></label>
       <label>Data wystawienia<input name="invoice_date" type="date" defaultValue={invoice.invoice_date ?? ''} readOnly={booked}/></label>
@@ -89,13 +94,15 @@ export default function ClientInvoicePreview({file, title, filename, invoice, in
         </select></label>
       </div>
       <label>Nazwa dokumentu<input name="title" defaultValue={invoice.title} required/></label>
+      </fieldset>
       {booked && <small>Faktura zaksięgowana. Dane rozliczeniowe są zablokowane.</small>}
-      {!booked && invoice.auto_book && <small>Dla tej faktury jest włączone automatyczne księgowanie.</small>}
+      {!booked && <small>Zapis i publikacja nie księgują zmian. Aby rozliczyć wydatek w PLN, wybierz przycisk z księgowaniem.</small>}
       {!invoicesVisible && <p className="notice">Faktury są ukryte dla tego klienta w ustawieniach inwestycji.</p>}
       {error && <p className="notice" role="alert">{error}</p>}
       <div className="actions">
         {!published && <button className="secondary" type="submit" value="draft" disabled={busy}>Zapisz szkic</button>}
         <button type="submit" value="publish" disabled={busy}>{busy ? 'Zapisywanie…' : published ? 'Zapisz zmiany' : 'Zapisz i opublikuj'}</button>
+        {!booked && <button type="submit" value="book" disabled={busy}>{published ? 'Zapisz i zaksięguj' : 'Zapisz, opublikuj i zaksięguj'}</button>}
       </div>
     </form>}
   </DocumentPreview>;
