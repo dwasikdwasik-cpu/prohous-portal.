@@ -62,6 +62,33 @@ def atomic(path,data):
     if path.exists(): shutil.copystat(path,tmp)
     else: tmp.chmod(0o644)
     os.replace(tmp,path)
+def verify(image,root):
+    # Only the test cases and their modules enter the disposable container.
+    cases=['invoice-preview-edit','purchase-scan','invoice-readings','invoice-learning','accounting-status']
+    modules=['invoice-preview-edit','invoice-learning','accounting-status','invoice-parser',
+             'invoice-readings','invoice-validation','purchase-text']
+    files={'tests/'+key+'.test.mjs':(src/'tests'/(key+'.test.mjs')).read_text() for key in cases}
+    files.update({'lib/'+key+'.mjs':(root/'lib'/(key+'.mjs')).read_text() for key in modules})
+    runner="""
+import fs from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+const cwd=fs.mkdtempSync(join(tmpdir(),'check-'));
+let data='';for await(const chunk of process.stdin.setEncoding('utf8'))data+=chunk;
+const files=JSON.parse(data);
+for(const name of ['tests','lib'])fs.mkdirSync(join(cwd,name));
+for(const [file,text] of Object.entries(files))fs.writeFileSync(join(cwd,file),text);
+const tests=Object.keys(files).filter(name=>name.startsWith('tests/'));
+const result=spawnSync(process.execPath,['--test',...tests],{cwd,encoding:'utf8'});
+fs.rmSync(cwd,{recursive:true});
+if(result.status!==0) {console.error(result.stderr, result.stdout.slice(-2400));process.exit(1)}
+console.log(result.stdout.trim().split(String.fromCharCode(10)).slice(-8).join(String.fromCharCode(10)));
+"""
+    result=subprocess.run(['docker','run','--rm','-i','--network','none','--entrypoint','node',
+                           image,'--input-type=module','-e',runner],text=True,input=json.dumps(files))
+    require(result.returncode==0,'Niepowodzenie testów faktur')
+
 def run():
     os.umask(0o077)
     lock=open('/run/lock/prohouse-client-invitations.lock','a')
@@ -113,11 +140,7 @@ def run():
             except subprocess.CalledProcessError:
                 print('BUILD_FAILED',backup/'build.log',flush=True)
                 raise
-        subprocess.run(['docker','run','--rm','--network','none','--entrypoint','node',
-                        '-v',str(src)+':/verify:ro',image,'--test','/verify/tests/invoice-preview-edit.test.mjs',
-                        '/verify/tests/purchase-scan.test.mjs','/verify/tests/invoice-readings.test.mjs',
-                        '/verify/tests/invoice-learning.test.mjs','/verify/tests/accounting-status.test.mjs'],
-                       stdout=subprocess.DEVNULL,check=True)
+        verify(image,root)
         print('CORRECTIONS_BUILD_AND_TEST_OK',flush=True)
         require(call('docker','ps','-q','--filter','publish=3302')==active_id,'W trakcie budowania zmieniła się instancja')
         switch=True
