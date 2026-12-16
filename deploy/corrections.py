@@ -16,21 +16,34 @@ helper='lib/invoice-preview-edit.mjs'
 base_hash='dbc870df17c3cd496cb6a26f5b2af940f1c39b7f24a046a0b98906eab9b41f53'
 edits=json.loads((src/'deploy/corrections.json').read_text())
 
+def scoped(block):
+    """Match and preserve the additional guards of the per-investment portal."""
+    block=re.sub(r"\.eq\('id',(documentId|d\.id)\)",r"\g<0>.eq('investment_id',selected)",block)
+    guard='if(scope&&d.investment_id!==scope.investmentId)return;'
+    for signature in ['analyzeDocument(d:Row){','saveDocumentDetails(d:Row,f:FormData){\n  ']:
+        block=block.replace(signature,signature+guard+('\n  ' if signature.endswith('  ') else ''))
+    return block
+
 def plan(root):
     changes={}
+    missing=[]
     for name,pairs in edits.items():
         dest=root/name
         text=dest.read_text()
         expected=(src/name).read_text()
         if text!=expected:
             for index,(before,after) in enumerate(pairs):
+                if name=='app/page.tsx' and 'function readAndBook(' in before:
+                    if scoped(before) in text or scoped(after) in text:
+                        before,after=scoped(before),scoped(after)
                 if before in after and text.count(after)==1:
                     continue
                 if text.count(before)==1:
                     text=text.replace(before,after)
                 elif text.count(after)!=1:
-                    raise RuntimeError(f'Nie rozpoznano fragmentu {name} [{index}]. Brak zmian na serwerze.')
+                    missing.append(f'{name}[{index}]')
         changes[dest]=text.encode()
+    require(not missing,'Nie rozpoznano fragmentów: '+', '.join(missing)+'. Brak zmian na serwerze.')
     dest=root/helper
     update=(src/helper).read_bytes()
     require(hashlib.sha256(dest.read_bytes()).hexdigest()==base_hash or dest.read_bytes()==update,
