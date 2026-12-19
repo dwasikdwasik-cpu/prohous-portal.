@@ -1,0 +1,103 @@
+import os,sys,pathlib,subprocess as sp,socket,ipaddress,re,shutil,time,tempfile
+P=pathlib.Path
+os.umask(0o077)
+def run(*a):
+ return sp.check_output(a,text=True).strip()
+def ips(host):
+ return {r[4][0] for r in socket.getaddrinfo(host,5060,socket.AF_INET,socket.SOCK_DGRAM) if ipaddress.ip_address(r[4][0]).is_global}
+user=sys.argv[1]
+assert re.fullmatch('[a-zA-Z0-9_.-]+',user)
+secret=P('/root/.fcn').read_text()
+assert secret and secret==secret.strip() and secret.isprintable() and not any(x in secret for x in [';',chr(92),chr(34)])
+hosts=ips('sip.fcn.pl')
+assert hosts
+for n in '012389':
+ try:hosts.update(ips('node0'+n+'.freeconet.pl'))
+ except socket.gaierror:pass
+print('FCN IP count',len(hosts),flush=True)
+base=P('/opt/ph-lab')
+old=base/'conf'
+assert run('systemctl','is-active','ph-lab')=='active'
+assert '0 active channels' in run('asterisk','-rx','core show channels')
+assert not run('ss','-Huan','sport = :15172 or ( sport >= :16100 and sport <= :16119 )')
+d=P(tempfile.mkdtemp(dir='/run',prefix='inbound-'))
+shutil.chown(d,group='asterisk')
+d.chmod(0o750)
+cfg=d/'conf'
+shutil.copytree(old,cfg,copy_function=lambda a,b:run('cp','-a',a,b))
+shutil.chown(cfg,group='asterisk')
+def write(name,s):
+ p=cfg/name
+ assert not p.is_symlink()
+ p.write_text(s)
+ shutil.chown(p,user='root',group='asterisk')
+ p.chmod(0o640)
+write('pjsip.conf',"""[carrier]
+type=transport
+protocol=udp
+bind=0.0.0.0:15172
+"""+(P(__file__).parent/'fcn.conf.in').read_text().replace('FCN_USER',user).replace('FCN_TRANSPORT','carrier').replace('FCN_SIP_PASSWORD',secret)+"""
+rtp_symmetric=yes
+force_rport=yes
+rewrite_contact=yes
+[fcn-id]
+type=identify
+endpoint=fcn-in
+"""+''.join('match='+ip+'/32\n' for ip in sorted(hosts)))
+write('rtp.conf','[general]\nrtpstart=16100\nrtpend=16119\nstrictrtp=yes\n')
+write('extensions.conf',f"""[general]
+static=yes
+writeprotect=yes
+[ph-fcn]
+exten => {user},1,Goto(ph-mail,s,1)
+exten => s,1,Goto(ph-mail,s,1)
+exten => _X.,1,Goto(ph-mail,s,1)
+exten => _+X.,1,Goto(ph-mail,s,1)
+[ph-mail]
+exten => s,1,Answer()
+ same => n,Set(TIMEOUT(absolute)=160)
+ same => n,Wait(1)
+ same => n,Playback({base}/custom/hello)
+ same => n,Playback({base}/custom/skrzynka)
+ same => n,VoiceMail(100@ph,s)
+ same => n,Hangup()
+""")
+run('espeak-ng','-v','pl','-s','145','-w',str(d/'hello.wav'),'Dzień dobry, tu Pro House. Obecnie nie możemy odebrać telefonu.')
+audio=base/'custom/hello.wav'
+run('sox',str(d/'hello.wav'),'-r','8000','-c','1','-b','16',str(audio))
+shutil.chown(audio,group='asterisk')
+audio.chmod(0o640)
+def start(unit,c,extra):
+ run('systemd-run','--unit='+unit,*['-p'+x for x in ['PrivateTmp=yes','NoNewPrivileges=yes','User=asterisk','Group=asterisk','RuntimeDirectory=asterisk','MemoryMax=384M','BindReadOnlyPaths='+str(c)+':/etc/asterisk']+extra],'/usr/sbin/asterisk','-f','-g')
+def fw(*args):run('iptables','-w',*args)
+jump=['INPUT','-p','udp','-m','multiport','--dports','15172,16100:16119','-j','FCN_TEST']
+fw('-N','FCN_TEST')
+linked=stopped=False
+try:
+ for ip in sorted(hosts):fw('-A','FCN_TEST','-s',ip,'-j','RETURN')
+ fw('-A','FCN_TEST','-j','DROP')
+ fw('-I',*jump)
+ linked=True
+ run('systemctl','stop','ph-lab')
+ stopped=True
+ start('ph-inbound',cfg,['IPAddressDeny=any','IPAddressAllow=127.0.0.0/8 '+' '.join(sorted(hosts)),'SocketBindDeny=any','SocketBindAllow=ipv4:udp:15172','SocketBindAllow=ipv4:udp:16100-16119'])
+ for i in range(10):
+  time.sleep(3)
+  s=run('asterisk','-rx','pjsip show registrations')
+  if 'Registered' in s:
+   assert '100' in run('asterisk','-rx','voicemail show users for ph')
+   assert 'ph-fcn' in run('asterisk','-rx','dialplan show ph-fcn')
+   print('FCN Registered, mailbox and dialplan OK')
+   break
+  if 'Rejected' in s:raise RuntimeError('Rejected')
+ else:raise RuntimeError('Registration timeout')
+except BaseException:
+ if stopped:
+  sp.run(['systemctl','stop','ph-inbound'])
+  if sp.run(['systemctl','is-active','--quiet','ph-inbound']).returncode==0:raise
+ if linked:fw('-D',*jump)
+ fw('-F','FCN_TEST')
+ fw('-X','FCN_TEST')
+ shutil.rmtree(d)
+ if stopped:start('ph-lab',old,['PrivateNetwork=yes'])
+ raise
