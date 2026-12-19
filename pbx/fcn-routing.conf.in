@@ -1,0 +1,3 @@
+[ph-fcn]
+exten => FCN_USER,1,Goto(ph-wejscie,s,1)
+exten => FCN_DID,1,Goto(ph-wejscie,s,1)

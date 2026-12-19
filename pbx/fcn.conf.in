@@ -1,0 +1,23 @@
+; Template only. Requires carrier IP filtering before enabling.
+[fcn-auth]
+type=auth
+auth_type=userpass
+username=FCN_USER
+password=FCN_SIP_PASSWORD
+[fcn-reg]
+type=registration
+transport=FCN_TRANSPORT
+outbound_auth=fcn-auth
+server_uri=sip:sip.fcn.pl
+client_uri=sip:FCN_USER@sip.fcn.pl
+contact_user=FCN_USER
+retry_interval=90
+line=yes
+endpoint=fcn-in
+[fcn-in]
+type=endpoint
+context=ph-fcn
+disallow=all
+allow=alaw,ulaw
+direct_media=no
+allow_transfer=no
